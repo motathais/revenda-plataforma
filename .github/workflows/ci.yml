@@ -1,0 +1,122 @@
+# Integração contínua da plataforma. Roda em todo Pull Request para a main deste
+# repositório (ponto de entrada, compose, manifests, scripts e documentação).
+#
+# Baixa a versão atual (main) dos dois serviços, sobe a plataforma completa com
+# docker compose e em Kubernetes (kind) e roda o fluxo de negócio de ponta a ponta.
+# Os repositórios dos serviços rodam esses mesmos testes nos PRs deles.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validacao:
+    name: Validação de arquivos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sintaxe dos scripts
+        run: |
+          for f in scripts/*.sh; do bash -n "$f"; done
+          python3 -m py_compile scripts/*.py
+
+      - name: Manifests Kubernetes (kustomize)
+        run: |
+          kubectl kustomize implantacao/k8s/ambientes/kind > /dev/null
+          kubectl kustomize implantacao/k8s/ambientes/producao > /dev/null
+
+      - name: docker compose
+        run: docker compose config --quiet
+
+  ponta-a-ponta:
+    name: Teste ponta a ponta (docker compose)
+    needs: validacao
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: revenda-plataforma
+
+      - name: Baixar o serviço de identidade
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ vars.REPO_IDENTIDADE || 'revenda-identidade' }}
+          path: revenda-identidade
+          token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
+
+      - name: Baixar o serviço de vendas
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ vars.REPO_VENDAS || 'revenda-vendas' }}
+          path: revenda-vendas
+          token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
+
+      - name: Subir a plataforma
+        working-directory: revenda-plataforma
+        run: docker compose up --build -d
+
+      - name: Executar fluxo de negócio completo
+        working-directory: revenda-plataforma
+        run: python3 scripts/ponta_a_ponta.py
+
+      - name: Logs em caso de falha
+        if: failure()
+        working-directory: revenda-plataforma
+        run: docker compose logs --no-color
+
+  implantacao-kind:
+    name: Implantação de validação em Kubernetes (kind)
+    needs: validacao
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: revenda-plataforma
+
+      - name: Baixar o serviço de identidade
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ vars.REPO_IDENTIDADE || 'revenda-identidade' }}
+          path: revenda-identidade
+          token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
+
+      - name: Baixar o serviço de vendas
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ vars.REPO_VENDAS || 'revenda-vendas' }}
+          path: revenda-vendas
+          token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
+
+      - name: Criar cluster kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: revenda
+          config: revenda-plataforma/implantacao/kind/kind-config.yaml
+
+      - name: Construir imagens e aplicar manifests dos três repositórios
+        working-directory: revenda-plataforma
+        run: bash ./scripts/subir-kind.sh
+
+      - name: Executar fluxo de negócio completo no cluster
+        working-directory: revenda-plataforma
+        run: python3 scripts/ponta_a_ponta.py
+
+      - name: Diagnóstico em caso de falha
+        if: failure()
+        run: |
+          kubectl get all -A -l app.kubernetes.io/part-of=revenda
+          kubectl get events -A --sort-by=.lastTimestamp | tail -50
+          for ns in revenda-identidade revenda-vendas revenda-entrada; do
+            kubectl -n "$ns" logs -l app.kubernetes.io/part-of=revenda --all-containers --tail=100 || true
+          done

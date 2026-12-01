@@ -1,0 +1,154 @@
+# Ambiente local completo: dois bancos isolados, dois serviços e o ponto de entrada.
+#
+# As imagens dos serviços são construídas a partir dos repositórios de cada um,
+# que devem estar clonados ao lado deste:
+#
+#   revenda/
+#   ├── revenda-identidade/
+#   ├── revenda-vendas/
+#   └── revenda-plataforma/   <- este repositório
+#
+# Para usar outro caminho, defina DIR_IDENTIDADE e DIR_VENDAS.
+#
+# Redes:
+#   rede-identidade  -> identidade-db e identidade (rede interna, sem saída)
+#   rede-vendas      -> vendas-db e vendas (rede interna, sem saída)
+#   rede-entrada     -> entrada, identidade e vendas
+#
+# O serviço de vendas não está na rede de identidade, portanto não consegue sequer
+# alcançar o banco de clientes. A única coisa que ele consome do serviço de
+# identidade é o endpoint público de chaves (JWKS).
+#
+# Uso: docker compose up --build -d   ->   http://localhost:8080
+
+name: revenda-veiculos
+
+x-ambiente-identidade: &ambiente-identidade
+  AMBIENTE: ${AMBIENTE:-desenvolvimento}
+  URL_BANCO: postgresql+psycopg://identidade:${SENHA_BANCO_IDENTIDADE:-senha-dev-identidade}@identidade-db:5432/identidade
+  CHAVE_PRIVADA_JWT: ${CHAVE_PRIVADA_JWT:-}
+  JWT_EMISSOR: revenda-identidade
+  JWT_AUDIENCIA: revenda-api
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@revenda.com}
+  ADMIN_SENHA: ${ADMIN_SENHA:-Admin12345}
+
+x-ambiente-vendas: &ambiente-vendas
+  AMBIENTE: ${AMBIENTE:-desenvolvimento}
+  URL_BANCO: postgresql+psycopg://vendas:${SENHA_BANCO_VENDAS:-senha-dev-vendas}@vendas-db:5432/vendas
+  URL_JWKS_IDENTIDADE: http://identidade:8000/identidade/.well-known/jwks.json
+  EMISSOR_IDENTIDADE: revenda-identidade
+  AUDIENCIA_IDENTIDADE: revenda-api
+  SEGREDO_WEBHOOK_PAGAMENTO: ${SEGREDO_WEBHOOK_PAGAMENTO:-segredo-webhook-desenvolvimento}
+
+services:
+  # ------------------------------------------------------------ Identidade
+  identidade-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: identidade
+      POSTGRES_USER: identidade
+      POSTGRES_PASSWORD: ${SENHA_BANCO_IDENTIDADE:-senha-dev-identidade}
+    volumes:
+      - dados-identidade:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U identidade -d identidade"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [rede-identidade]
+
+  identidade-migracao:
+    build: ${DIR_IDENTIDADE:-../revenda-identidade}
+    image: revenda/identidade:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *ambiente-identidade
+    depends_on:
+      identidade-db:
+        condition: service_healthy
+    networks: [rede-identidade]
+
+  identidade:
+    image: revenda/identidade:local
+    environment: *ambiente-identidade
+    depends_on:
+      identidade-migracao:
+        condition: service_completed_successfully
+    networks: [rede-identidade, rede-entrada]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # ------------------------------------------------------------ Vendas
+  vendas-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: vendas
+      POSTGRES_USER: vendas
+      POSTGRES_PASSWORD: ${SENHA_BANCO_VENDAS:-senha-dev-vendas}
+    volumes:
+      - dados-vendas:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vendas -d vendas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [rede-vendas]
+
+  vendas-migracao:
+    build: ${DIR_VENDAS:-../revenda-vendas}
+    image: revenda/vendas:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *ambiente-vendas
+    depends_on:
+      vendas-db:
+        condition: service_healthy
+    networks: [rede-vendas]
+
+  vendas:
+    image: revenda/vendas:local
+    environment: *ambiente-vendas
+    depends_on:
+      vendas-migracao:
+        condition: service_completed_successfully
+      identidade:
+        condition: service_healthy
+    networks: [rede-vendas, rede-entrada]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # ------------------------------------------------------------ Entrada
+  entrada:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    environment:
+      DESTINO_IDENTIDADE: identidade:8000
+      DESTINO_VENDAS: vendas:8000
+      RESOLVEDOR_DNS: 127.0.0.11   # DNS interno do Docker
+    volumes:
+      - ./implantacao/k8s/base/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      identidade:
+        condition: service_healthy
+      vendas:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [rede-entrada]
+
+networks:
+  rede-identidade:
+    internal: true
+  rede-vendas:
+    internal: true
+  rede-entrada: {}
+
+volumes:
+  dados-identidade:
+  dados-vendas:

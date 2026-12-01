@@ -1,0 +1,92 @@
+# Entrega contínua da plataforma. Roda quando um Pull Request é mesclado na main.
+#
+# 1. Reexecuta o CI.
+# 2. Aplica o ponto de entrada no cluster de produção e aguarda a atualização. Os serviços são
+#    implantados pelos pipelines dos seus próprios repositórios.
+# 3. Roda o teste ponta a ponta contra o endereço público.
+#
+# Também pode ser disparado manualmente (Actions > CD > Run workflow) para rodar o
+# teste ponta a ponta no ambiente publicado a qualquer momento.
+#
+# Configuração (Settings > Secrets and variables > Actions, environment "producao"):
+#   Secrets:   KUBECONFIG_BASE64 (kubeconfig em base64), ADMIN_SENHA, SEGREDO_WEBHOOK_PAGAMENTO
+#   Variáveis: URL_PUBLICA (endereço público do ponto de entrada)
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-producao-entrada
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  implantar:
+    name: Implantação do ponto de entrada em produção
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: producao
+      url: ${{ vars.URL_PUBLICA }}
+    env:
+      KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar se o cluster está configurado
+        id: cluster
+        run: |
+          if [ -z "$KUBECONFIG_BASE64" ]; then
+            echo "::warning::KUBECONFIG_BASE64 não configurado. Implantação não executada."
+            echo "configurado=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configurado=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: azure/setup-kubectl@v4
+        if: steps.cluster.outputs.configurado == 'true'
+
+      - name: Configurar acesso ao cluster
+        if: steps.cluster.outputs.configurado == 'true'
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_BASE64" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+          kubectl cluster-info
+
+      - name: Aplicar manifests e aguardar a atualização
+        if: steps.cluster.outputs.configurado == 'true'
+        run: |
+          kubectl apply -k implantacao/k8s/ambientes/producao
+          kubectl -n revenda-entrada rollout status deployment/entrada --timeout=180s
+          kubectl -n revenda-entrada get svc entrada
+
+  teste-publicado:
+    name: Teste ponta a ponta no ambiente publicado
+    needs: implantar
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Executar
+        env:
+          URL_BASE: ${{ vars.URL_PUBLICA }}
+          ADMIN_SENHA: ${{ secrets.ADMIN_SENHA }}
+          SEGREDO_WEBHOOK_PAGAMENTO: ${{ secrets.SEGREDO_WEBHOOK_PAGAMENTO }}
+        run: |
+          if [ -z "$URL_BASE" ]; then
+            echo "::warning::URL_PUBLICA não configurada. Teste no ambiente publicado não executado."
+            exit 0
+          fi
+          python3 scripts/ponta_a_ponta.py

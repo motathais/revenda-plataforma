@@ -1,0 +1,22 @@
+# Cluster local (kind) e validação de implantação no CI. O ponto de entrada fica
+# publicado na porta 30080 do nó, que o kind-config.yaml expõe como localhost:8080.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+patches:
+  - target: { kind: Deployment, name: entrada }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: { kind: Service, name: entrada }
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080

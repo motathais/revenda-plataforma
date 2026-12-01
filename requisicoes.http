@@ -1,0 +1,61 @@
+### Coleção de requisições para a extensão REST Client (VS Code) ou IntelliJ HTTP Client.
+### Execute na ordem. As variáveis capturadas são reaproveitadas nas próximas chamadas.
+
+@base = http://localhost:8080
+
+### 1. Login do administrador
+# @name admin
+POST {{base}}/identidade/login
+Content-Type: application/json
+
+{ "email": "admin@revenda.com", "senha": "Admin12345" }
+
+### 2. Cadastrar veículo (ADMINISTRADOR)
+# @name veiculo
+POST {{base}}/veiculos
+Authorization: Bearer {{admin.response.body.access_token}}
+Content-Type: application/json
+
+{ "marca": "Honda", "modelo": "Civic Touring", "ano": 2023, "cor": "Preto", "preco": "178900.00" }
+
+### 3. Editar veículo (ADMINISTRADOR)
+PATCH {{base}}/veiculos/{{veiculo.response.body.id}}
+Authorization: Bearer {{admin.response.body.access_token}}
+Content-Type: application/json
+
+{ "preco": "172500.00" }
+
+### 4. Veículos à venda (público, ordenado por preço)
+GET {{base}}/veiculos/disponiveis
+
+### 5. Cadastro de comprador
+POST {{base}}/identidade/cadastro
+Content-Type: application/json
+
+{ "nome": "Maria da Silva", "email": "maria@example.com", "cpf": "529.982.247-25", "senha": "SenhaForte123" }
+
+### 6. Login do comprador
+# @name comprador
+POST {{base}}/identidade/login
+Content-Type: application/json
+
+{ "email": "maria@example.com", "senha": "SenhaForte123" }
+
+### 7. Comprar veículo
+# @name compra
+POST {{base}}/compras
+Authorization: Bearer {{comprador.response.body.access_token}}
+Content-Type: application/json
+
+{ "veiculo_id": "{{veiculo.response.body.id}}" }
+
+### 8. Efetivar a compra
+# O webhook exige assinatura HMAC. Use o script:
+#   python3 scripts/simular_pagamento.py {{compra.response.body.codigo_pagamento}} aprovado
+
+### 9. Minhas compras
+GET {{base}}/compras
+Authorization: Bearer {{comprador.response.body.access_token}}
+
+### 10. Veículos vendidos (ordenado por preço)
+GET {{base}}/veiculos/vendidos

@@ -1,0 +1,71 @@
+# Ponto de entrada (nginx), único acesso externo à API. Usa o mesmo arquivo de
+# configuração do docker compose (default.conf.template), com os endereços dos
+# serviços e o DNS do cluster passados por variável de ambiente.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: entrada
+  namespace: revenda-entrada
+  labels: { app: entrada }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: entrada }
+  template:
+    metadata:
+      labels: { app: entrada, app.kubernetes.io/part-of: revenda }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: DESTINO_IDENTIDADE
+              value: identidade.revenda-identidade.svc.cluster.local:8000
+            - name: DESTINO_VENDAS
+              value: vendas.revenda-vendas.svc.cluster.local:8000
+            - name: RESOLVEDOR_DNS
+              value: kube-dns.kube-system.svc.cluster.local
+          readinessProbe:
+            httpGet: { path: /saude, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /saude, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: modelos, mountPath: /etc/nginx/templates, readOnly: true }
+            - { name: configuracao, mountPath: /etc/nginx/conf.d }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: modelos
+          configMap: { name: entrada-modelo }
+        - name: configuracao
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: entrada
+  namespace: revenda-entrada
+  labels: { app: entrada }
+spec:
+  type: ClusterIP
+  selector: { app: entrada }
+  ports:
+    - { name: http, port: 80, targetPort: http }
