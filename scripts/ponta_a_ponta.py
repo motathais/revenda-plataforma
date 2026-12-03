@@ -60,11 +60,19 @@ def chamar(
         requisicao.add_header(chave, valor)
     try:
         with urllib.request.urlopen(requisicao, timeout=15) as resposta:  # noqa: S310
-            conteudo = resposta.read()
-            return resposta.status, json.loads(conteudo) if conteudo else None
+            return resposta.status, ler_corpo(resposta.read())
     except urllib.error.HTTPError as erro:
-        conteudo = erro.read()
-        return erro.code, json.loads(conteudo) if conteudo else None
+        return erro.code, ler_corpo(erro.read())
+
+
+def ler_corpo(conteudo: bytes) -> Any:
+    """Converte a resposta em JSON. Páginas de erro do nginx vêm em HTML e são devolvidas como texto."""
+    if not conteudo:
+        return None
+    try:
+        return json.loads(conteudo)
+    except ValueError:
+        return conteudo.decode(errors="replace")
 
 
 def etapa(titulo: str) -> None:
@@ -91,14 +99,17 @@ def cpf_aleatorio() -> str:
 def aguardar_servicos(limite_segundos: int = 180) -> None:
     prazo = time.time() + limite_segundos
     alvos = [f"{URL_IDENTIDADE}/identidade/saude/pronto", f"{URL_VENDAS}/saude/pronto"]
+    ultimo: Any = None
     while time.time() < prazo:
         try:
-            if all(chamar("GET", alvo)[0] == 200 for alvo in alvos):
+            respostas = [chamar("GET", alvo) for alvo in alvos]
+            if all(status == 200 for status, _ in respostas):
                 return
-        except OSError:
-            pass
+            ultimo = respostas
+        except OSError as erro:
+            ultimo = str(erro)
         time.sleep(2)
-    conferir(False, f"serviços não ficaram prontos em {limite_segundos}s")
+    conferir(False, f"serviços não ficaram prontos em {limite_segundos}s", ultimo)
 
 
 def notificar_pagamento(codigo_pagamento: str, status: str) -> tuple[int, Any]:
