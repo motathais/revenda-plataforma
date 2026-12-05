@@ -41,7 +41,7 @@ jobs:
     env:
       KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG_BASE64 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verificar se o cluster está configurado
         id: cluster
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: producao
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Executar
         env:

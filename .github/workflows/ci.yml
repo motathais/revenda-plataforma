@@ -24,7 +24,7 @@ jobs:
     name: Validação de arquivos
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Sintaxe dos scripts
         run: |
@@ -44,19 +44,19 @@ jobs:
     needs: validacao
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: revenda-plataforma
 
       - name: Baixar o serviço de identidade
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/${{ vars.REPO_IDENTIDADE || 'revenda-identidade' }}
           path: revenda-identidade
           token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
 
       - name: Baixar o serviço de vendas
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/${{ vars.REPO_VENDAS || 'revenda-vendas' }}
           path: revenda-vendas
@@ -80,19 +80,19 @@ jobs:
     needs: validacao
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: revenda-plataforma
 
       - name: Baixar o serviço de identidade
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/${{ vars.REPO_IDENTIDADE || 'revenda-identidade' }}
           path: revenda-identidade
           token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
 
       - name: Baixar o serviço de vendas
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/${{ vars.REPO_VENDAS || 'revenda-vendas' }}
           path: revenda-vendas
