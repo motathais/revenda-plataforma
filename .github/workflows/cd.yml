@@ -53,7 +53,7 @@ jobs:
             echo "configurado=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: azure/setup-kubectl@v4
+      - uses: azure/setup-kubectl@v5
         if: steps.cluster.outputs.configurado == 'true'
 
       - name: Configurar acesso ao cluster
