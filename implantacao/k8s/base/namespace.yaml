@@ -1,5 +1,3 @@
-# Namespace do ponto de entrada, o único componente exposto para fora do cluster.
-# Roda com o perfil "restricted" do Pod Security Admission, o mais rígido do Kubernetes.
 apiVersion: v1
 kind: Namespace
 metadata:

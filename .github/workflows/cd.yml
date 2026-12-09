@@ -1,16 +1,3 @@
-# Entrega contínua da plataforma. Roda quando um Pull Request é mesclado na main.
-#
-# 1. Reexecuta o CI.
-# 2. Aplica o ponto de entrada no cluster de produção e aguarda a atualização. Os serviços são
-#    implantados pelos pipelines dos seus próprios repositórios.
-# 3. Roda o teste ponta a ponta contra o endereço público.
-#
-# Também pode ser disparado manualmente (Actions > CD > Run workflow) para rodar o
-# teste ponta a ponta no ambiente publicado a qualquer momento.
-#
-# Configuração (Settings > Secrets and variables > Actions, environment "producao"):
-#   Secrets:   KUBECONFIG_BASE64 (kubeconfig em base64), ADMIN_SENHA, SEGREDO_WEBHOOK_PAGAMENTO
-#   Variáveis: URL_PUBLICA (endereço público do ponto de entrada)
 name: CD
 
 on:

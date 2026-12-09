@@ -1,9 +1,3 @@
-# Integração contínua da plataforma. Roda em todo Pull Request para a main deste
-# repositório (ponto de entrada, compose, manifests, scripts e documentação).
-#
-# Baixa a versão atual (main) dos dois serviços, sobe a plataforma completa com
-# docker compose e em Kubernetes (kind) e roda o fluxo de negócio de ponta a ponta.
-# Os repositórios dos serviços rodam esses mesmos testes nos PRs deles.
 name: CI
 
 on:
