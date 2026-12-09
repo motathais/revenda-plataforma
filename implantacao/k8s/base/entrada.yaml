@@ -1,6 +1,3 @@
-# Ponto de entrada (nginx), único acesso externo à API. Usa o mesmo arquivo de
-# configuração do docker compose (default.conf.template), com os endereços dos
-# serviços e o DNS do cluster passados por variável de ambiente.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

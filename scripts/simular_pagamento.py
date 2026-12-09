@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Simula o meio de pagamento enviando a notificação assinada para o webhook.
-
-Uso:
-  python3 scripts/simular_pagamento.py <codigo_pagamento> [aprovado|recusado]
-
-Variáveis: URL_BASE (padrão http://localhost:8080) e SEGREDO_WEBHOOK_PAGAMENTO.
-"""
-
 import hashlib
 import hmac
 import json

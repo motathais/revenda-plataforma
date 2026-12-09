@@ -1,5 +1,3 @@
-# Manifests do ponto de entrada. Os serviços de identidade e de vendas são
-# implantados pelos seus próprios repositórios; este repositório cuida só da entrada.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

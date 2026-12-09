@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Troca o marcador OWNER pelo seu usuário (ou organização) do GitHub nos três
-# repositórios: CODEOWNERS, links dos READMEs e nome das imagens no GHCR.
-#
-# Uso: bash scripts/definir-dono-github.sh <usuario-do-github>
-# Rode a partir de revenda-plataforma, com os outros dois repositórios ao lado.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

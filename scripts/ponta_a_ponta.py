@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""Teste ponta a ponta da plataforma, executado contra um ambiente em execução.
-
-Percorre o fluxo de negócio completo pelo ponto de entrada, como o frontend faria:
-
-  1. Administrador faz login e cadastra veículos
-  2. Administrador edita um veículo
-  3. Listagem de veículos à venda (ordenada por preço)
-  4. Tentativa de compra sem cadastro (deve ser recusada)
-  5. Cadastro de um comprador e login
-  6. Compra de um veículo (reserva)
-  7. Segunda tentativa de compra do mesmo veículo (deve ser recusada)
-  8. Notificação de pagamento aprovado (efetivação da compra)
-  9. Listagem de vendidos e consulta das compras do comprador
-
-Usa somente a biblioteca padrão do Python, para rodar em qualquer máquina e no CI.
-
-Variáveis de ambiente:
-  URL_BASE                      endereço do ponto de entrada (padrão http://localhost:8080)
-  URL_IDENTIDADE / URL_VENDAS   opcionais, para apontar direto para cada serviço
-  ADMIN_EMAIL / ADMIN_SENHA
-  SEGREDO_WEBHOOK_PAGAMENTO
-"""
-
 import hashlib
 import hmac
 import json

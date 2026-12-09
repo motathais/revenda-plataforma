@@ -1,10 +1,3 @@
-#!/usr/bin/env bash
-# Sobe a plataforma completa em um cluster Kubernetes local (kind), usando os
-# manifests de cada repositório. Também é usado pelo CI dos três repositórios.
-#
-# Pré-requisitos: docker, kind e kubectl, e os repositórios dos serviços clonados
-# ao lado deste (ou os caminhos em DIR_IDENTIDADE e DIR_VENDAS).
-# Resultado: API disponível em http://localhost:8080
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

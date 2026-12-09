@@ -1,5 +1,3 @@
-# Ambiente publicado pelo pipeline de CD. O ponto de entrada é exposto por um
-# Service do tipo LoadBalancer, que recebe um endereço público do provedor de nuvem.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
